@@ -1,0 +1,53 @@
+name: ALDI - captura automatica de productes i preus
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 6 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aldi-daily-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+      - name: Test parser
+        run: python -m unittest discover -s tests/aldi -p 'test_*.py' -v
+      - name: Capture official ALDI pages
+        env:
+          ALDI_MAX_PAGES: "250"
+          ALDI_DELAY_SECONDS: "0.7"
+        run: python scripts/aldi/capture.py
+      - name: Upload capture
+        uses: actions/upload-artifact@v4
+        with:
+          name: aldi-catalog-\${{ github.run_id }}
+          path: |
+            data/aldi/latest.json
+            data/aldi/latest.csv
+            data/aldi/summary.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Commit daily snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/aldi/
+          if git diff --cached --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "data(aldi): daily product price capture"
+            git push
+          fi
