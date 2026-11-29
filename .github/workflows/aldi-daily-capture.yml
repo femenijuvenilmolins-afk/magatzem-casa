@@ -23,6 +23,8 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install requests beautifulsoup4
+      - name: Test parser
+        run: python -m unittest discover -s tests/aldi -p 'test_*.py' -v
       - name: Capture official ALDI pages
         env:
           ALDI_MAX_PAGES: "250"
