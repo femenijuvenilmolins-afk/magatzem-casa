@@ -1,0 +1,54 @@
+name: Mercadona - captura automatica de productes i preus
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mercadona-daily-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install requests
+      - name: Test parser
+        run: python -m unittest discover -s tests/mercadona -p 'test_*.py' -v
+      - name: Capture Mercadona catalog
+        env:
+          MERCADONA_POSTAL_CODE: "08620"
+          MERCADONA_DELAY_SECONDS: "1.5"
+          MERCADONA_MAX_PRODUCTS: "0"
+        run: python scripts/mercadona/capture.py
+      - name: Upload capture artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mercadona-catalog-\${{ github.run_id }}
+          path: |
+            data/mercadona/latest.json
+            data/mercadona/latest.csv
+            data/mercadona/summary.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Commit daily snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/mercadona/
+          if git diff --cached --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "data(mercadona): daily price capture"
+            git push
+          fi
