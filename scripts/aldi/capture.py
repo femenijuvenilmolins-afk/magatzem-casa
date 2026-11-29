@@ -16,8 +16,8 @@ MAX_PAGES=int(os.getenv("ALDI_MAX_PAGES","250"))
 DELAY=float(os.getenv("ALDI_DELAY_SECONDS","0.7"))
 S=requests.Session()
 S.headers.update({"User-Agent":"MERCHIS-Magatzem-PriceResearch/1.0 (+https://github.com/femenijuvenilmolins-afk/magatzem-casa)","Accept-Language":"es-ES,es;q=0.9,ca;q=0.8"})
-PRICE=re.compile(r"(?<!\\d)(\\d{1,4})[,.](\\d{2})\\s*(?:€|EUR)?")
-FORMAT=re.compile(r"\\b\\d+(?:[,.]\\d+)?\\s?(?:kg|g|mg|l|ml|cl|unidades?|uds?)(?:\\b|$)",re.I)
+PRICE=re.compile(r"(?<!\d)(\d{1,4})[,.](\d{2})\s*(?:€|EUR)?")
+FORMAT=re.compile(r"\b\d+(?:[,.]\d+)?\s?(?:kg|g|mg|l|ml|cl|unidades?|uds?)(?:\b|$)",re.I)
 
 def fetch(url):
     r=S.get(url,timeout=25); r.raise_for_status(); return r
@@ -42,7 +42,7 @@ def offer_price(offers):
     except ValueError: return None
 
 def add(out,rec):
-    name=re.sub(r"\\s+"," ",str(rec.get("name") or "")).strip()
+    name=re.sub(r"\s+"," ",str(rec.get("name") or "")).strip()
     price=rec.get("price_eur")
     if not name or price is None or price<=0: return
     key=(str(rec.get("source_url","")),name.casefold(),price)
@@ -67,14 +67,14 @@ def extract(soup,url,stamp,out):
         for card in soup.select(selector):
             if id(card) in seen: continue
             seen.add(id(card))
-            text=re.sub(r"\\s+"," ",card.get_text(" ",strip=True))
+            text=re.sub(r"\s+"," ",card.get_text(" ",strip=True))
             prices=PRICE.findall(text)
             if not prices: continue
             heading=card.select_one("h1,h2,h3,h4,[class*='title'],[class*='name']")
             if not heading: continue
             name=heading.get_text(" ",strip=True)
             if not name or len(name)>180: continue
-            fmt=FORMAT.search(text); unit=re.search(r"(?:kg|l)\\s*=\\s*([0-9]+[,.][0-9]{2})",text,re.I)
+            fmt=FORMAT.search(text); unit=re.search(r"(?:kg|l)\s*=\s*([0-9]+[,.][0-9]{2})",text,re.I)
             brand=card.select_one("[class*='brand']")
             add(out,{"product_id":card.get("data-product-id") or card.get("data-id"),"name":name,
               "brand":brand.get_text(" ",strip=True) if brand else None,"format":fmt.group(0) if fmt else None,
@@ -84,7 +84,7 @@ def extract(soup,url,stamp,out):
 
 def sitemaps():
     found=[]
-    try: urls=re.findall(r"(?im)^Sitemap:\\s*(\\S+)",fetch(BASE+"/robots.txt").text)
+    try: urls=re.findall(r"(?im)^Sitemap:\s*(\S+)",fetch(BASE+"/robots.txt").text)
     except requests.RequestException as e:
         print("WARN robots.txt:",e,file=sys.stderr); urls=[]
     for sm in list(dict.fromkeys(urls+[BASE+"/sitemap.xml"])):
