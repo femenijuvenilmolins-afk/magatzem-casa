@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "retailer": "mercadona",
+  "source": "Mercadona (botiga en línia, zona 08620)",
+  "checked_at": "2026-12-14T13:19:11+00:00",
+  "products": [
+    {
+      "id": "moussel",
+      "status": "sense_dada",
+      "quotes": []
+    },
+    {
+      "id": "sanytol",
+      "status": "sense_dada",
+      "quotes": []
+    },
+    {
+      "id": "marsella",
+      "status": "sense_dada",
+      "quotes": []
+    },
+    {
+      "id": "abrillantador",
+      "status": "preu_publicat",
+      "quotes": [
+        {
+          "price": 1.6,
+          "url": "https://tienda.mercadona.es/product/42314",
+          "name": "Abrillantador lavavajillas líquido Bosque Verde",
+          "conditions": "",
+          "price_instructions": {
+            "iva": null,
+            "is_new": false,
+            "is_pack": false,
+            "pack_size": null,
+            "unit_name": null,
+            "unit_size": 0.75,
+            "bulk_price": "1.60",
+            "unit_price": "1.20",
+            "approx_size": false,
+            "size_format": "l",
+            "total_units": null,
+            "unit_selector": true,
+            "bunch_selector": false,
+            "drained_weight": null,
+            "selling_method": 0,
+            "tax_percentage": "21.000",
+            "price_decreased": false,
+            "reference_price": "1.600",
+            "min_bunch_amount": 1.0,
+            "reference_format": "L",
+            "previous_unit_price": null,
+            "increment_bunch_amount": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "clas",
+      "status": "sense_dada",
+      "quotes": []
+    }
+  ]
+}
