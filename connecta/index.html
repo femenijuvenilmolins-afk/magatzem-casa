@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Connecta el teu Magatzem</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff5f3;color:#142e2b;font:1rem/1.55 system-ui,sans-serif}
+main{max-width:37rem;margin:auto;padding:clamp(1rem,6vw,3rem)}
+section{background:white;border:1px solid #c9dcd7;border-radius:1rem;padding:1.3rem}
+h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15;margin:.25rem 0 1rem}
+p{margin:.65rem 0}.tag{color:#295c51;font-weight:700}
+button{width:100%;margin-top:.7rem;min-height:3rem;padding:.65rem .85rem;font:inherit;border:1px solid #115b4e;border-radius:.55rem;background:#115b4e;color:white;font-weight:700;cursor:pointer}
+button:disabled{opacity:.55}.quiet{color:#115b4e;background:white}[hidden]{display:none!important}
+</style>
+</head>
+<body><main><section>
+<p class="tag">MAGATZEM DE CASA · CONNEXIÓ PRIVADA</p>
+<h1>Vincula el teu compte</h1>
+<p>Entra amb el compte de Google que vols fer servir al Magatzem. Aquesta pàgina només confirma quin compte és. No llegeix el teu correu ni importa cap producte.</p>
+<button id="enter" type="button" disabled>Continua amb Google</button>
+<button id="out" class="quiet" type="button" hidden>Tanca la sessió</button>
+<p role="status" id="status" aria-live="polite">Carregant l’accés…</p>
+</section></main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js';
+import {initializeAuth,browserPopupRedirectResolver,inMemoryPersistence,signInWithPopup,GoogleAuthProvider,signOut} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js';
+const app=initializeApp({apiKey:'AIzaSyAPAyjEnIOfaoki828G3tmmSdZpIfFPD68',authDomain:'magatzem-casa-privat.firebaseapp.com',projectId:'magatzem-casa-privat',appId:'1:178140419924:web:8c545eed441b0f35729ac1'});
+const auth=initializeAuth(app,{persistence:inMemoryPersistence,popupRedirectResolver:browserPopupRedirectResolver});
+const provider=new GoogleAuthProvider();
+provider.setCustomParameters({prompt:'select_account'});
+const enter=document.getElementById('enter'),out=document.getElementById('out'),status=document.getElementById('status');
+enter.disabled=false;status.textContent='Encara no has iniciat sessió.';
+enter.addEventListener('click',async ()=>{
+  enter.disabled=true;status.textContent='Obrint la finestra de Google…';
+  try {
+    const {user}=await signInWithPopup(auth,provider);
+    if(!user.email||!user.emailVerified){await signOut(auth);throw Error('Compte no verificat');}
+    enter.hidden=true;out.hidden=false;
+    status.textContent='Compte verificat: '+user.email+'. Ja pots tornar al xat. Encara no s’ha importat res.';
+  }catch(error){
+    enter.disabled=false;
+    status.textContent=error?.code==='auth/popup-blocked'?'El navegador ha bloquejat la finestra. Obre aquest enllaç al navegador i permet la finestra de Google per a aquesta pàgina.':error?.code==='auth/popup-closed-by-user'?'S’ha tancat la finestra. Pots tornar a provar-ho.':'No s’ha pogut verificar el compte. Torna al xat i avisa’m.';
+  }
+});
+out.addEventListener('click', async()=>{await signOut(auth);out.hidden=true;enter.hidden=false;enter.disabled=false;status.textContent='Sessió tancada.';});
+</script>
+</body></html>
