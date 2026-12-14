@@ -2,6 +2,10 @@ name: ALDI - captura automatica de productes i preus
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/aldi-daily-capture.yml'
   schedule:
     - cron: "20 6 * * *"
 
