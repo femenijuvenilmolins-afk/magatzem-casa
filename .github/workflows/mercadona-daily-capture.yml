@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   capture:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -34,21 +35,14 @@ jobs:
       - name: Upload capture artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mercadona-catalog-\${{ github.run_id }}
+          name: mercadona-catalog-${{ github.run_id }}
           path: |
             data/mercadona/latest.json
             data/mercadona/latest.csv
             data/mercadona/summary.json
           if-no-files-found: error
-          retention-days: 90
-      - name: Commit daily snapshot
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/mercadona/
-          if git diff --cached --quiet; then
-            echo "No data changes."
-          else
-            git commit -m "data(mercadona): daily price capture"
-            git push
-          fi
+          retention-days: 7
+      - name: Prepare compact pilot prices
+        run: python scripts/pilot/cards.py mercadona
+      - name: Publish latest public prices
+        run: bash scripts/pilot/publish.sh data/mercadona/latest.json data/mercadona/latest.csv data/mercadona/summary.json data/pilot/mercadona.json

@@ -1,0 +1,41 @@
+name: Validació del pilot de preus
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'pilot-prices.js'
+      - 'sw.js'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install requests beautifulsoup4
+      - run: |
+          for suite in pilot aldi mercadona offer_probe; do
+            python -m unittest discover -s "tests/$suite" -v || exit 1
+          done
+          node --check pilot-prices.js
+          node --check sw.js
+      - name: Prova de la pestanya en una pantalla de mòbil (dades de prova)
+        run: |
+          npm install --prefix /tmp/pilot-ci --no-audit --no-fund playwright@1.58.2
+          /tmp/pilot-ci/node_modules/.bin/playwright install --with-deps chromium --only-shell
+          python -m http.server 8962 --bind 127.0.0.1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          sleep 1
+          NODE_PATH=/tmp/pilot-ci/node_modules node tests/pilot/browser-smoke.cjs
