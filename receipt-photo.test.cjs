@@ -9,3 +9,11 @@ test('si dues passades discrepen, la del total coherent preval',()=>assert.equal
 test('si dues passades incompletes discrepen no s’endosa l’import',()=>assert.equal(selectPass(['1 PRODUCTE GAMMA 2,25','1 PRODUCTE GAMMA 2,20']).rows[0].total,null));
 test('no proposa un preu dubtós encara que canviï una lletra del nom',()=>assert.equal(selectPass(['1 PERNIL LLAUNA TALLO 2,29','1 PERNIL LLAUNA TALLS 2,25']).rows[0].total,null));
 test('no proposa l’efectiu lliurat encara que l’OCR trenqui el rètol',()=>assert.equal(strictRows('LLURWENT EFECTY 50,00').length,0));
+test('dues lectures tacades al final no prevalen sobre una lectura neta',()=>{
+  const texts=['1 PRODUCTE ALFA 0,90\n1 PRODUCTE BETA 2,52\n1 PRODUCTE GAMMA —.. 2,75','1 PRODUCTE ALFA 0,90\n1 PRODUCTE BETA 2,52\n1 PRODUCTE GAMMA — 2,75','$1 PRODUCTE GAMMA 2,25 |'];
+  assert.deepEqual(selectPass(texts).rows.map(r=>r.total),[.9,2.52,2.25]);
+});
+test('rebutja el rètol d’efectiu tal com va sortir al navegador',()=>{
+  assert.equal(require('./receipt-photo.js').isPayment('LLTUAMMENT EFECTIO'),true);
+  assert.equal(require('./receipt-photo.js').isPayment('NETEJADOR EFECTO BRILLANTE'),false);
+});
