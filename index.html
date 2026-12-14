@@ -474,6 +474,22 @@ $('scanreceipt').onclick=async()=>{const file=selectedReceiptFile;if(!file)retur
     const rawRows=geometry.length>=Math.max(3,fallback.length)?geometry:fallback;
     parsed={...full,rows:rawRows,store:full.store||focused.store,date:full.date||focused.date};
     parsed.raw='--- TIQUET COMPLET ---\n'+(output.data.text||'')+'\n\n--- ZONA D’ARTICLES ---\n'+(second.data.text||'')+'\n\n--- RESULTAT PER COORDENADES ---\n'+geometry.map(r=>r.name+' | preu OCR: '+(r.priceEvidence||'no llegit')+' | confiança: '+Math.round(r.priceConfidence)).join('\n');
+    if(window.ReceiptPhoto && (!parsed.rows.length || parsed.rows.some(r=>r.total==null))){
+     $('receiptstatus').textContent='La primera lectura no és clara. Provant la zona dels articles amb més contrast…';
+     try{
+      const recovery=await window.ReceiptPhoto.recover(file,worker);
+      const oldPriced=parsed.rows.filter(r=>r.total!=null).length;
+      const newPriced=recovery.rows.filter(r=>r.total!=null).length;
+      if(recovery.rows.length && (!parsed.rows.length || (recovery.rows.length>=parsed.rows.length && newPriced>oldPriced))){
+       const metadata=extractReceipt(recovery.header||'');
+       parsed.rows=recovery.rows;
+       parsed.store=metadata.store||parsed.store;
+       if(/\b\d{1,2}[\/-]\d{1,2}[\/-]20\d{2}\b/.test(recovery.header||''))parsed.date=metadata.date;
+       else if(!/\b\d{1,2}[\/-]\d{1,2}[\/-]20\d{2}\b/.test(output.data.text||''))parsed.date='';
+      }
+      parsed.raw+='\n\n--- RETALLS AMB CONTRAST ---\n'+recovery.raw;
+     }catch(error){parsed.raw+='\n--- SEGONA LECTURA NO DISPONIBLE ---';}
+    }
    }
   }
   parsed.rows=parsed.rows.map(receiptCleanCandidate);
@@ -532,4 +548,4 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.query
  local(){try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(INITIAL);}catch{db=structuredClone(INITIAL);}resetReceipt();render();}
  };
  if(cloudMode()){window.MagatzemAdapter.clear();$('cloudstatus').textContent='Obrint el Magatzem sincronitzat…';$('export').disabled=true;$('importbtn').disabled=true;}
-</script><script defer src="./pilot-prices.js"></script><script type="module" src="./mag-sync.mjs"></script></body></html>
+</script><script defer src="./receipt-photo.js"></script><script defer src="./pilot-prices.js"></script><script type="module" src="./mag-sync.mjs"></script></body></html>
