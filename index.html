@@ -492,7 +492,15 @@ $('scanreceipt').onclick=async()=>{const file=selectedReceiptFile;if(!file)retur
     }
    }
   }
-  parsed.rows=parsed.rows.map(receiptCleanCandidate);
+  parsed.rows=parsed.rows.map(receiptCleanCandidate).filter(r=>!window.ReceiptPhoto?.isPayment(r.name));
+  if(!parsed.store && parsed.rows.length && worker && !isPdf && window.ReceiptPhoto){
+   try{
+    const header=await window.ReceiptPhoto.recoverHeader(file,worker);
+    const meta=extractReceipt(header);
+    if(meta.store)parsed.store=meta.store;
+    if(/\b\d{1,2}[\/-]\d{1,2}[\/-]20\d{2}\b/.test(header))parsed.date=meta.date;
+   }catch{}
+  }
   receiptDraft.rows=parsed.rows;$('receiptstore').value=parsed.store;$('receiptdate').value=parsed.date;
   // Match after the store is known, because OCR matching by store otherwise fails.
   receiptDraft.rows.forEach(row=>{row.productId=bestReceiptMatch(row.name)});renderReceiptDraft();receiptShowDebug();

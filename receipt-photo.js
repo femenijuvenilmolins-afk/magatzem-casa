@@ -8,19 +8,24 @@
   const money=s=>Math.round(Number(s.replace(',','.'))*100);
   const endMoney=/(?:^|\s)(\d{1,4}[,.]\d{2})\s*(?:[€$|¦!§])?\s*$/;
   const noise=/^(?:[\d\s]*)(?:DESC(?:RIP|RIPCI)|P\s*UNIT|IMP\b|TOTAL|TATAL|SUBTOTAL|T0TAL|LLIURAMENT|LLURAMENT|LIURAMENT|ENTREGA|EFECTI|DEVOLUC|CANVI|CAMBIO|BASE|IVA\b|QUOTA|CUOTA|TARGET|TARJET|VISA|MASTERCARD|FACTURA|MERCADONA|REBUT|RETORN|OPERACIO|AUT\b|ARC\b|AID\b|DESCOMPTE|DESCUENTO)/;
+  function isPayment(line){
+    return /^(?:[\d\s]*)(?:L[IL1][A-Z]{5,}|ENTREGA|PAGO|PAGAT|COBRAT)\s+E[F7][E3]C[T7]/.test(clean(line))
+      || /^(?:[\d\s]*)(?:DEVOLUCI|LLIURAMENT|LLURAMENT|CANVI\b|C[AO]MBIO\b|TARGETA\b|TARJETA\b)/.test(clean(line));
+  }
   function strictRows(text){
     const rows=[];
     for(const src of String(text||'').split(/\r?\n/)){
-      const line=src.replace(/^[|¦{(\[\]~'’";:+\-=\s]+/u,'').replace(/\s+/gu,' ').trim();
-      if(noise.test(clean(line))||/\bEFEC?T[IY]/.test(clean(line))||/\d{1,2}[/:-]\d{2}/.test(line))continue;
+      const line=src.replace(/^[|¦{(\[\]~'’";:$€+\-=\s]+/u,'').replace(/\s+/gu,' ').trim();
+      if(isPayment(line)||noise.test(clean(line))||/\bEFEC?T[IY]/.test(clean(line))||/\d{1,2}[/:-]\d{2}/.test(line))continue;
       const m=line.match(endMoney); if(!m)continue;
       let rest=line.slice(0,m.index).trim().replace(/\s+\d{1,4}[,.]\d{2}$/,'');
       const amt=money(m[1]), q=rest.match(/^([1-9]\d?)\s+(.+)$/);
       const qty=q?Number(q[1]):1;
       if(q)rest=q[2];
-      const name=rest.trim().replace(/^[\W_]+|[\s;|:]+$/gu,'');
+      const amountUnclear=/\s+[—–−_.-]{1,6}$/.test(rest);
+      const name=rest.trim().replace(/^[\W_]+|[\s;|:—–−_.-]+$/gu,'');
       if(!/^[\p{L}]/u.test(name)||name.length<5||name.length>60||name.split(' ').length<2||!/[\p{L}]{3}/u.test(name)||noise.test(clean(name))||amt<=0)continue;
-      rows.push({name,qty,total:amt/100,photoFallback:true});
+      rows.push({name,qty,total:amt/100,photoFallback:true,amountUnclear});
     }
     return rows;
   }
@@ -46,7 +51,8 @@
     if(!chosen.balanced)for(const row of chosen.rows){
       const sameProduct=(a,b)=>{const [wa,wb]=[clean(a).split(' '),clean(b).split(' ')];return clean(a)===clean(b)||(wa.length>=3&&wa.length===wb.length&&wa[0]===wb[0]&&wa[1]===wb[1]);};
       const peers=passes.flatMap(p=>p.rows).filter(x=>sameProduct(x.name,row.name));
-      if(peers.some(p=>p.total!==row.total))row.total=null;
+      const cleanValues=new Set(peers.filter(p=>!p.amountUnclear).map(p=>p.total));
+      row.total=cleanValues.size===1?[...cleanValues][0]:null;
       if(peers.some(p=>p.qty!==row.qty))row.qty=null;
     }
     return chosen;
@@ -101,7 +107,7 @@
         if(i>0){
           const parsed=texts.map(strictRows);
           const first=parsed[0];
-          const agree=first.length&&parsed.slice(1).some(rows=>rows.length===first.length&&rows.every((r,j)=>r.total===first[j].total&&r.qty===first[j].qty&&clean(r.name)===clean(first[j].name)));
+          const agree=first.length&&first.every(r=>!r.amountUnclear)&&parsed.slice(1).some(rows=>rows.length===first.length&&rows.every((r,j)=>!r.amountUnclear&&r.total===first[j].total&&r.qty===first[j].qty&&clean(r.name)===clean(first[j].name)));
           if(selectPass(texts).balanced||agree||(i===2&&selectPass(texts).rows.length))break;
         }
       }
@@ -111,7 +117,16 @@
       return {...picked,raw:texts.join('\n--- RETALL SEGÜENT ---\n'),header};
     }finally{bmp.close?.();}
   }
-  const api={strictRows,observedTotal,selectPass,threshold,recover};
+  async function recoverHeader(file,worker){
+    const bmp=await createImageBitmap(file);
+    try{
+      if(bmp.height<bmp.width*1.08)return '';
+      await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
+      const c=bandImage(bmp,head);
+      try{return (await worker.recognize(c)).data.text||'';}finally{c.width=c.height=1;}
+    }finally{bmp.close?.();}
+  }
+  const api={strictRows,observedTotal,selectPass,threshold,isPayment,recover,recoverHeader};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.ReceiptPhoto=api;
 })(typeof globalThis==='undefined'?this:globalThis);
