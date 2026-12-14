@@ -40,3 +40,7 @@ test('rejects signed, bounded or approximate OCR values rather than changing mag
  assert.deepEqual(r.values,{fat:0});
  assert.deepEqual(r.review.sort(),['fiber','protein','salt','sugars']);
 });
+test('reads bilingual package labels without confusing the portion column',()=>{
+ const r=readFoodLabel('100 g | 29 g\nEnergético/Energia 248 kcal | 72 kcal\nGrasas/Lípidos 3,8 g | 1,1 g\n- Saturadas/Saturados 0,7 g | 0,2 g\n- Azúcares/Açúcares 2,5 g | 0,7 g\nProteínas 8,7 g | 2,5 g');
+ assert.deepEqual(r.values,{kcal:248,fat:3.8,saturated:0.7,sugars:2.5,protein:8.7});
+});

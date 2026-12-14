@@ -1,5 +1,5 @@
 const aliases=[
- ['kcal',/^(?:valor\s+energetic[oa]|energia|energy)\b/],
+ ['kcal',/^(?:valor\s+energetic[oa]|energetic[oa]|energia|energy)\b/],
  ['saturated',/^(?:(?:de\s+(?:las|les)\s+qual[es]+\s+|de\s+las\s+cuales\s+|of\s+which\s+)?(?:acidos\s+grasos\s+)?saturad[aeo]s?|saturates)\b/],
  ['fat',/^(?:greixos|greix|grasas|grasa|fat)\b/],
  ['sugars',/^(?:(?:de\s+los\s+cuales\s+|dels\s+quals\s+|of\s+which\s+)?(?:azucares|sucres|sugars))\b/],
@@ -10,6 +10,7 @@ const aliases=[
 ];
 const norm=x=>x.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[‐–—]/g,'-');
 function identify(s){
+ s=s.replace(/^[|\[\]•·*\s]+/g,'').replace(/^[-]\s*(?=[a-z])/i,'');
  for(const [field,pattern] of aliases){const m=s.match(pattern);if(m)return {field,tail:s.slice(m[0].length).trim()};}
  return null;
 }

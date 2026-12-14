@@ -1,5 +1,5 @@
 import {NUTRIENTS,CATEGORIES,emptyFoodState,putFood,putMeal,removeMeal,mealNutrition} from './food-core.mjs?v=20261214-aliments1';
-import {mountFoodReader} from './food-reader-ui.mjs?v=20261214-lector1';
+import {mountFoodReader} from './food-reader-ui.mjs?v=20261214-lector2';
 const host=document.getElementById('aliments');
 const api=window.MagatzemFoodAdapter;
 if(host&&api) mount();
@@ -209,13 +209,14 @@ function mount(){
  document.querySelector('[data-tab="aliments"]').addEventListener('click',refresh);
  reader=mountFoodReader($('food-reader'),{
    nutrients:NUTRIENTS,ocr:api.ocr,getProductId:()=>selected,
-   apply({unit,values,origin}){
+   apply({unit,values,origin,ean,url}){
      if(!selected||!product(selected))throw Error('Tria el producte del Magatzem abans de copiar els valors.');
      const hasValues=Object.keys(NUTRIENTS).some(key=>$('food-n-'+key).value!=='');
      if(hasValues&&!confirm('Substituir els valors del formulari pels que acabes de revisar? Els no llegits quedaran en blanc. Encara no es desarà res.'))return false;
      $('food-unit').value=unit;readerApplied=unit;
      for(const key of Object.keys(NUTRIENTS))$('food-n-'+key).value=values[key]??'';
-     if(origin==='photo')$('food-source').value='Foto de l’etiqueta · lectura revisada';
+     if(origin==='official')$('food-source').value='Etiqueta oficial Mercadona · EAN '+ean+' · '+url;
+     else if(origin==='photo')$('food-source').value='Foto de l’etiqueta · lectura revisada';
      else $('food-source').value='';
      $('food-source').focus();st('Valors copiats al formulari. Revisa’ls i desa la fitxa quan estiguin bé.');
      return true;
