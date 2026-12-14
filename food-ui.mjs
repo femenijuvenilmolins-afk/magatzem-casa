@@ -1,4 +1,5 @@
 import {NUTRIENTS,CATEGORIES,emptyFoodState,putFood,putMeal,removeMeal,mealNutrition} from './food-core.mjs?v=20261214-aliments1';
+import {mountFoodReader} from './food-reader-ui.mjs?v=20261214-lector1';
 const host=document.getElementById('aliments');
 const api=window.MagatzemFoodAdapter;
 if(host&&api) mount();
@@ -16,6 +17,7 @@ function mount(){
       <label>Producte del Magatzem<select id="food-product" required></select></label>
       <label>Valors de l’etiqueta per<select id="food-unit"><option value="g">100 g</option><option value="ml">100 ml</option></select></label>
      </div>
+     <div id="food-reader"></div>
      <div id="food-inputs" class="food-grid"></div>
      <label>Font de les dades<input id="food-source" maxlength="300" required placeholder="Etiqueta de l’envàs o adreça de la fitxa"></label>
      <p class="tip">Si un valor no hi surt, deixa’l buit. Posa 0 només quan l’etiqueta hi digui 0.</p>
@@ -53,7 +55,7 @@ function mount(){
  const signature=o=>JSON.stringify(o??null);
  const cButtons=$('food-categories');
  let active='breakfast', selected='', mealId='', cardToken='null',mealToken='null',busy=false;
- let chooserToken=null,showOnce=false;
+ let chooserToken=null,showOnce=false,reader=null,readerApplied=false;
  for(const [key,[label,unit]] of Object.entries(NUTRIENTS)){
    const wrap=el('label',label+' ('+unit+')');
    const input=el('input');input.id='food-n-'+key;input.inputMode='decimal';input.maxLength=10;
@@ -77,7 +79,7 @@ function mount(){
    control.value=selected;
  }
  function fillCard(id){
-   selected=id;$('food-product').value=id;
+   selected=id;$('food-product').value=id;reader?.clear();readerApplied=false;
    const existing=card(id);cardToken=signature(existing);
    $('food-unit').value=existing?.unit??'g';
    $('food-source').value=existing?.source??'';
@@ -181,6 +183,7 @@ function mount(){
    const id=$('food-product').value;
    const next={productId:id,unit:$('food-unit').value,source:$('food-source').value,values:Object.fromEntries(Object.keys(NUTRIENTS).map(k=>[k,$('food-n-'+k).value]))};
    const expected=cardToken;
+   if(readerApplied&&next.unit!==readerApplied){st('La unitat ja no coincideix amb l’etiqueta llegida. Revisa els valors abans de desar.');return;}
    if(await commit(d=>{
      if(signature(emptyFoodState(d).cards.find(c=>c.productId===id))!==expected)throw Error('La fitxa ha canviat. Torna a seleccionar el producte i revisa-la.');
      return putFood(d,next);
@@ -204,6 +207,20 @@ function mount(){
  }
  window.MagatzemFoods={render:refresh,reset(){fillCard('');resetMeal();st('');chooserToken=null;refresh();}};
  document.querySelector('[data-tab="aliments"]').addEventListener('click',refresh);
+ reader=mountFoodReader($('food-reader'),{
+   nutrients:NUTRIENTS,ocr:api.ocr,getProductId:()=>selected,
+   apply({unit,values,origin}){
+     if(!selected||!product(selected))throw Error('Tria el producte del Magatzem abans de copiar els valors.');
+     const hasValues=Object.keys(NUTRIENTS).some(key=>$('food-n-'+key).value!=='');
+     if(hasValues&&!confirm('Substituir els valors del formulari pels que acabes de revisar? Els no llegits quedaran en blanc. Encara no es desarà res.'))return false;
+     $('food-unit').value=unit;readerApplied=unit;
+     for(const key of Object.keys(NUTRIENTS))$('food-n-'+key).value=values[key]??'';
+     if(origin==='photo')$('food-source').value='Foto de l’etiqueta · lectura revisada';
+     else $('food-source').value='';
+     $('food-source').focus();st('Valors copiats al formulari. Revisa’ls i desa la fitxa quan estiguin bé.');
+     return true;
+   }
+ });
  if(location.hash==='#aliments')document.querySelector('[data-tab="aliments"]').click();
  refresh();
 }
