@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "retailer": "aldi",
+  "source": "ALDI (web)",
+  "checked_at": "2026-12-14T13:19:12+00:00",
+  "products": [
+    {
+      "id": "moussel",
+      "status": "sense_dada",
+      "quotes": []
+    },
+    {
+      "id": "sanytol",
+      "status": "sense_dada",
+      "quotes": []
+    },
+    {
+      "id": "marsella",
+      "status": "sense_dada",
+      "quotes": []
+    },
+    {
+      "id": "abrillantador",
+      "status": "sense_dada",
+      "quotes": []
+    },
+    {
+      "id": "clas",
+      "status": "sense_dada",
+      "quotes": []
+    }
+  ]
+}
