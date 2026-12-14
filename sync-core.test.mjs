@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {backupState, parseState, nextRevision, seedState, receiptKey} from './sync-core.mjs';
+const seed={schema:1,updated:'2026-11-14',items:[{id:'p',name:'Fictici',stock:4,inUse:1,min:1}],history:[{name:'Fictici',qty:3,date:'2026-11-12',shop:'Fictici'}],movements:[]};
+test('import conserva el recompte i no executa les compres històriques',()=>{const s=seedState(seed); assert.equal(s.rev,1);assert.deepEqual(parseState(s.payload),seed);assert.equal(parseState(s.payload).items[0].stock,4);});
+test('rebutja revisions desactualitzades, sense perdre el canvi de la segona sessió',()=>{const previous=seedState(seed); const next={...seed,items:[{...seed.items[0],stock:3}]};const newer=nextRevision(previous,1,next);assert.equal(newer.rev,2);assert.throws(()=>nextRevision(newer,1,next),{message:'sync-conflict'});assert.equal(parseState(newer.payload).items[0].stock,3);});
+test('rebutja estoc negatiu, duplicats i arxius no vàlids o massa grans',()=>{for(const bad of [{...seed,items:[{...seed.items[0],stock:-1}]},{...seed,items:[seed.items[0],seed.items[0]]},{items:[]},{...seed,note:'à'.repeat(400000)}])assert.throws(()=>backupState(bad));});
+test('empremta de tiquet estable independent de l’ordre però separa imports diferents',()=>{const r=[{productId:'p',name:'p',qty:1,total:2},{name:'q',qty:2,total:3}];assert.equal(receiptKey('2026-11-14',' Botiga ',r),receiptKey('2026-11-14','botiga',[...r].reverse()));assert.notEqual(receiptKey('2026-11-14','Botiga',r),receiptKey('2026-11-14','botiga',[{...r[0],total:2.1},r[1]]));});
