@@ -4,13 +4,8 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
-PRODUCTS=[
- dict(id='moussel',name='Moussel Classique · 900 ml',query='Moussel',words=('moussel','classique'),size=900,kind='ml',amount=.9,unit='L'),
- dict(id='sanytol',name='Sanytol eucaliptus · recàrrega 750 ml',query='Sanytol',words=('sanytol','multius','eucalipt'),size=750,kind='ml',amount=.75,unit='L'),
- dict(id='marsella',name='Detergent Marsella Bosque Verde · 50 rentades',query='detergente Marsella',words=('bosque verde','marsella','deterg'),size=50,kind='dosis',amount=50,unit='rentada'),
- dict(id='abrillantador',name='Abrillantador Bosque Verde · 750 ml',query='abrillantador lavavajillas',words=('bosque verde','abrillantador'),size=750,kind='ml',amount=.75,unit='L'),
- dict(id='clas',name='Rentavaixelles «CLAS» Mercadona · 1 paquet',query='pastillas lavavajillas',words=('clas','lavavajill'),unit='paquet'),
-]
+# One public catalog for the collector and the app. No household data.
+PRODUCTS=json.loads((Path(__file__).resolve().parents[2]/'pilot-products.json').read_text(encoding='utf-8'))
 HOSTS={'aldi':('aldi.es','www.aldi.es'),'mercadona':('tienda.mercadona.es',),'esclat':('quecomprar.org',)}
 def norm(value):
     return ''.join(c for c in unicodedata.normalize('NFKD',str(value or '').lower()) if not unicodedata.combining(c))

@@ -1,12 +1,5 @@
 (() => {
   'use strict';
-  const products = [
-    ['moussel','Moussel Classique · 900 ml',.9,'L'],
-    ['sanytol','Sanytol eucaliptus · recàrrega 750 ml',.75,'L'],
-    ['marsella','Detergent Marsella Bosque Verde · 50 rentades',50,'rentada'],
-    ['abrillantador','Abrillantador Bosque Verde · 750 ml',.75,'L'],
-    ['clas','Rentavaixelles «CLAS» Mercadona · 1 paquet',1,'paquet'],
-  ];
   const sources = [
     ['esclat','Bonpreu / Esclat · fullets',['quecomprar.org']],
     ['mercadona','Mercadona · en línia, zona 08620',['tienda.mercadona.es']],
@@ -50,9 +43,9 @@
       return d.schema===1&&d.retailer===src[0]&&typeof d.checked_at==='string'&&Array.isArray(d.products)?d:null;
     } catch {return null}
   }
-  function render(mount, snaps) {
+  function render(mount, snaps, products) {
     mount.replaceChildren();
-    for(const [id,title,divisor,unit] of products) {
+    for(const {id,name:title,amount:divisor=1,unit} of products) {
       const box=h('article',null,'panel pilot-card');
       box.append(h('h3',title));
       for(const src of sources) {
@@ -86,8 +79,16 @@
   let loaded=false;
   async function refresh() {
     mount.setAttribute('aria-busy','true');
-    const d=Object.fromEntries(await Promise.all(sources.map(async src=>[src[0],await snapshot(src)])));
-    render(mount,d);
+    try {
+      const [catalog, sourcesData] = await Promise.all([
+        fetch('./pilot-products.json',{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok) throw Error();return r.json()}),
+        Promise.all(sources.map(async src=>[src[0],await snapshot(src)])),
+      ]);
+      if(!Array.isArray(catalog)||!catalog.length) throw Error();
+      render(mount,Object.fromEntries(sourcesData),catalog);
+    } catch {
+      mount.replaceChildren(h('p','No s’ha pogut obrir el catàleg. Torna-ho a provar.','pilot-meta'));
+    }
     mount.setAttribute('aria-busy','false');
     loaded=true;
   }

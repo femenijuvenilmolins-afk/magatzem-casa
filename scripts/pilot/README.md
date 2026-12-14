@@ -1,6 +1,9 @@
 # Pilot de preus i ofertes
 La pestanya «Ofertes» de la PWA mostra cinc referències públiques. No consulta, desa ni transmèt l’estoc, els tiquets ni les compres. No envia avisos.
 
+## Afegir referències
+`pilot-products.json` és el catàleg únic que llegeixen la pestanya i les captures. Cada referència nova necessita un identificador estable, paraules d’identitat, format i unitat de comparació. No hi guardem existències, tiquets ni preus privats. En la primera execució, revisar les coincidències i conservar «Sense dada» si no es poden identificar.
+
 ## Fonts i publicació
 - Les captures d’ALDI i Mercadona generen els JSON/CSV habituals i una projecció petita a `data/pilot/`. Només es publica l’última captura pública; no es publiquen respostes crues ni còpies diàries al repositori.
 - Esclat només mostra ofertes de fullet de [Qué Comprar](https://quecomprar.org/conector/) identificables per format, amb preu, dates, condicions i disponibilitat regional publicada. Tipus «sense dada» no implica que no hi hagi oferta. Una resposta denegada o incompleta no substitueix la darrera captura. Esclat no es consulta directament.

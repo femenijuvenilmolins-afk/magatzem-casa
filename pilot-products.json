@@ -1,0 +1,66 @@
+[
+  {
+    "id": "moussel",
+    "name": "Moussel Classique · 900 ml",
+    "query": "Moussel",
+    "words": [
+      "moussel",
+      "classique"
+    ],
+    "size": 900,
+    "kind": "ml",
+    "amount": 0.9,
+    "unit": "L"
+  },
+  {
+    "id": "sanytol",
+    "name": "Sanytol eucaliptus · recàrrega 750 ml",
+    "query": "Sanytol",
+    "words": [
+      "sanytol",
+      "multius",
+      "eucalipt"
+    ],
+    "size": 750,
+    "kind": "ml",
+    "amount": 0.75,
+    "unit": "L"
+  },
+  {
+    "id": "marsella",
+    "name": "Detergent Marsella Bosque Verde · 50 rentades",
+    "query": "detergente Marsella",
+    "words": [
+      "bosque verde",
+      "marsella",
+      "deterg"
+    ],
+    "size": 50,
+    "kind": "dosis",
+    "amount": 50,
+    "unit": "rentada"
+  },
+  {
+    "id": "abrillantador",
+    "name": "Abrillantador Bosque Verde · 750 ml",
+    "query": "abrillantador lavavajillas",
+    "words": [
+      "bosque verde",
+      "abrillantador"
+    ],
+    "size": 750,
+    "kind": "ml",
+    "amount": 0.75,
+    "unit": "L"
+  },
+  {
+    "id": "clas",
+    "name": "Rentavaixelles «CLAS» Mercadona · 1 paquet",
+    "query": "pastillas lavavajillas",
+    "words": [
+      "clas",
+      "lavavajill"
+    ],
+    "unit": "paquet"
+  }
+]
