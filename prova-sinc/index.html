@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Magatzem · Prova PC i iPhone</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f4;color:#142e2b;font:1rem/1.5 system-ui,sans-serif}main{max-width:39rem;margin:auto;padding:clamp(1rem,5vw,2.5rem)}h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.1;margin:.25rem 0 .75rem}.tag{color:#295c51;font-weight:700}.panel{background:white;border:1px solid #c9dcd7;border-radius:1rem;padding:1.15rem;margin:1.15rem 0}label{display:block;font-weight:700}input,button{width:100%;margin-top:.65rem;min-height:3rem;padding:.65rem .85rem;font:inherit;border:1px solid #72988c;border-radius:.55rem}button{background:#115b4e;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6;cursor:default}.quiet{background:white;color:#115b4e}ol{padding-left:1.35rem}li+li{margin-top:.55rem}.num{display:block;font-weight:800;font-size:2.6rem;line-height:1.2}.small{color:#3a5750}p:last-child{margin-bottom:0}[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<div class="tag">MAGATZEM · ENTORN DE PROVA</div>
+<h1>El mateix estoc al PC i a l’iPhone?</h1>
+<p>Només hi ha un producte fictici. Aquesta pàgina no toca el teu Magatzem real.</p>
+<ol><li>Obre aquest mateix enllaç als dos dispositius i enganxa-hi el mateix codi de prova.</li><li>Quan tots dos mostrin «Connectat», prem <strong>Registrar la compra fictícia</strong> només en un. A l’altre ha d’aparèixer <strong>1 unitat</strong> sense recarregar.</li><li>Prem el botó a l’altre dispositiu. És el mateix tiquet i l’estoc ha de quedar a <strong>1</strong>.</li></ol>
+<form class="panel" id="login"><label for="access">Codi de prova</label><input id="access" type="password" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" required><button id="enter">Entrar a la prova</button></form>
+<section class="panel" id="demo" hidden aria-labelledby="product"><h2 id="product">Sabó fictici</h2><p aria-live="polite"><span id="qty" class="num">…</span> <span id="unit">unitats</span></p><button id="buy" type="button" disabled>Registrar la compra fictícia</button><button class="quiet" id="exit" type="button">Tancar la prova</button></section>
+<p id="status" role="status" aria-live="polite" class="small">Carregant la connexió de prova…</p>
+</main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js';
+import {getAuth,setPersistence,inMemoryPersistence,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js';
+import {getFirestore,doc,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyCE-p-nfzszD2nDoQU0NHFrDbTGE-BobcE',authDomain:'magatzem-casa-prova.firebaseapp.com',projectId:'magatzem-casa-prova',appId:'1:830015119781:web:a06c137a4d5b510e4e084c'});
+const auth=getAuth(app), db=getFirestore(app), $=id=>document.getElementById(id);
+const show=msg=>{$('status').textContent=msg;};
+const login=$('login'),demo=$('demo'),access=$('access'),enter=$('enter'), buy=$('buy');
+const item='demo-pc-iphone-v1';
+let product,movement,unsubscribe,busy=false,ready=false;
+const updateButton=()=>{buy.disabled=!ready||busy;};
+show('Introdueix el codi. No és la teva contrasenya de Google.');
+login.addEventListener('submit',async e=>{
+  e.preventDefault();enter.disabled=true;
+  const code=access.value.trim();
+  try{
+    if(!/^mc1_[A-Za-z0-9_-]+$/.test(code))throw Error('bad-code');
+    const parts=atob(code.slice(4).replace(/-/g,'+').replace(/_/g,'/')).split('|');
+    if(parts.length!==2||!parts[0].endsWith('@example.invalid'))throw Error('bad-code');
+    show('Connectant al projecte de prova…');
+    await setPersistence(auth,inMemoryPersistence);
+    const {user}=await signInWithEmailAndPassword(auth,...parts);
+    access.value='';
+    product=doc(db,'households',user.uid,'products',item);
+    movement=doc(db,'households',user.uid,'movements','tiquet-'+item);
+    ready=false;updateButton();$('qty').textContent='…';login.hidden=true;demo.hidden=false;
+    unsubscribe=onSnapshot(product,{includeMetadataChanges:true},s=>{
+      if(s.metadata.fromCache||s.metadata.hasPendingWrites){ready=false;updateButton();return;}
+      const n=s.data()?.stock??0;
+      $('qty').textContent=n; $('unit').textContent=n===1?'unitat':'unitats';
+      if(!ready && !busy)show('Connectat. Estoc confirmat pel servidor.');
+      ready=true;updateButton();
+    },()=>{
+      ready=false;updateButton();show('Aquest accés no pot llegir la prova.');
+    });
+  }catch(err){
+    show(err.code==='auth/network-request-failed'?'No s’ha pogut connectar. Revisa la connexió i torna-ho a provar.':'No s’ha pogut entrar amb aquest codi de prova.');
+  }finally{enter.disabled=false;}
+});
+buy.addEventListener('click',async ()=>{
+  if(!ready||busy)return;
+  busy=true;updateButton();show('Enviant el tiquet…');
+  try{
+    const applied=await runTransaction(db,async tx=>{
+      const receipt=await tx.get(movement);
+      if(receipt.exists())return false;
+      const previous=await tx.get(product);
+      const old=previous.data()??{name:'Sabó fictici',stock:0,inUse:0};
+      tx.set(product,{...old,stock:old.stock+1});
+      tx.set(movement,{item,type:'purchase',units:1});
+      return true;
+    });
+    show(applied?'Compra registrada. Mira l’altre dispositiu sense recarregar.':'Tiquet repetit: no s’ha afegit cap unitat.');
+  }catch{show('No s’ha pogut registrar. Si ho tornes a provar no es duplicarà.');}
+  finally{busy=false;updateButton();}
+});
+$('exit').addEventListener('click',async ()=>{
+  if(busy)return;
+  unsubscribe?.();ready=false;updateButton();await signOut(auth);demo.hidden=true;login.hidden=false;show('Sessió de prova tancada.');
+});
+</script>
+</body></html>
