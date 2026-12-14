@@ -12,3 +12,7 @@
 .food-part {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto auto;gap:.4rem;align-items:center;margin:.45rem 0}
 .food-part-unit {min-width:1.5rem}
 @media(max-width:480px){.food-part{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.food-part select{grid-column:1 / -1}}
+.food-panel textarea {box-sizing:border-box;width:100%;font:inherit;padding:.45rem;resize:vertical;border:1px solid #b8c5ba;border-radius:.45rem}
+.food-panel .food-label-check {display:flex;align-items:flex-start;gap:.45rem}
+.food-panel .food-label-check input {width:auto;margin-top:.35rem}
+.food-panel #food-label-result[hidden] {display:none}
