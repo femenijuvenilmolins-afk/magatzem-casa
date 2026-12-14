@@ -7,3 +7,5 @@ test('inclou la línia d’un tiquet curt si l’OCR ha esborrat el marcador de 
 test('no converteix els imports d’IVA, retorn ni decimals il·legibles en articles',()=>assert.equal(strictRows('LLIURAMENT EFECTIU 50,00\nDEVOLUCIÓ 47,75\nBASE IMPOSABLE 2,05\n1 PRODUCTE GAMMA 225').length,0));
 test('si dues passades discrepen, la del total coherent preval',()=>assert.equal(selectPass([a.replace('2,25','2,20'),a]).rows[2].total,2.25));
 test('si dues passades incompletes discrepen no s’endosa l’import',()=>assert.equal(selectPass(['1 PRODUCTE GAMMA 2,25','1 PRODUCTE GAMMA 2,20']).rows[0].total,null));
+test('no proposa un preu dubtós encara que canviï una lletra del nom',()=>assert.equal(selectPass(['1 PERNIL LLAUNA TALLO 2,29','1 PERNIL LLAUNA TALLS 2,25']).rows[0].total,null));
+test('no proposa l’efectiu lliurat encara que l’OCR trenqui el rètol',()=>assert.equal(strictRows('LLURWENT EFECTY 50,00').length,0));

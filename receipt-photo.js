@@ -1,11 +1,8 @@
 /* Fallback for photographed receipts. All pixel processing stays in this browser. */
 (function(root){
   'use strict';
-  const bands=[
-    [.165,.443,.788,.562],
-    [.14,.445,.805,.61],
-    [.075,.33,.94,.76]
-  ];
+  const primary=[.165,.443,.788,.562];
+  const bands=[{r:primary,delta:28},{r:primary,delta:35},{r:[.14,.445,.805,.61],delta:32},{r:[.075,.33,.94,.76],delta:32}];
   const head=[.13,.12,.84,.35];
   const clean=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
   const money=s=>Math.round(Number(s.replace(',','.'))*100);
@@ -15,7 +12,7 @@
     const rows=[];
     for(const src of String(text||'').split(/\r?\n/)){
       const line=src.replace(/^[|¦{(\[\]~'’";:+\-=\s]+/u,'').replace(/\s+/gu,' ').trim();
-      if(noise.test(clean(line))||/\d{1,2}[/:-]\d{2}/.test(line))continue;
+      if(noise.test(clean(line))||/\bEFEC?T[IY]/.test(clean(line))||/\d{1,2}[/:-]\d{2}/.test(line))continue;
       const m=line.match(endMoney); if(!m)continue;
       let rest=line.slice(0,m.index).trim().replace(/\s+\d{1,4}[,.]\d{2}$/,'');
       const amt=money(m[1]), q=rest.match(/^([1-9]\d?)\s+(.+)$/);
@@ -47,8 +44,10 @@
     passes.sort((a,b)=>Number(b.balanced)-Number(a.balanced)||b.rows.length-a.rows.length||a.index-b.index);
     const chosen=passes[0]??{rows:[],text:'',balanced:false};
     if(!chosen.balanced)for(const row of chosen.rows){
-      const peers=passes.flatMap(p=>p.rows).filter(x=>clean(x.name)===clean(row.name)&&x.qty===row.qty);
+      const sameProduct=(a,b)=>{const [wa,wb]=[clean(a).split(' '),clean(b).split(' ')];return clean(a)===clean(b)||(wa.length>=3&&wa.length===wb.length&&wa[0]===wb[0]&&wa[1]===wb[1]);};
+      const peers=passes.flatMap(p=>p.rows).filter(x=>sameProduct(x.name,row.name));
       if(peers.some(p=>p.total!==row.total))row.total=null;
+      if(peers.some(p=>p.qty!==row.qty))row.qty=null;
     }
     return chosen;
   }
@@ -96,10 +95,15 @@
       await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
       const texts=[];
       for(let i=0;i<bands.length;i++){
-        const c=bandImage(bmp,bands[i]);
+        const {r,delta}=bands[i];const c=bandImage(bmp,r,delta);
         const out=await worker.recognize(c);
         texts.push(out.data.text||''); c.width=c.height=1;
-        if(i>0&&selectPass(texts).balanced)break;
+        if(i>0){
+          const parsed=texts.map(strictRows);
+          const first=parsed[0];
+          const agree=first.length&&parsed.slice(1).some(rows=>rows.length===first.length&&rows.every((r,j)=>r.total===first[j].total&&r.qty===first[j].qty&&clean(r.name)===clean(first[j].name)));
+          if(selectPass(texts).balanced||agree||(i===2&&selectPass(texts).rows.length))break;
+        }
       }
       const picked=selectPass(texts);
       let header='';
