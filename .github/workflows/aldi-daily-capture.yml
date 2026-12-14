@@ -2,6 +2,10 @@ name: ALDI - captura automatica de productes i preus
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/aldi-daily-capture.yml'
   schedule:
     - cron: "20 6 * * *"
 
@@ -14,6 +18,7 @@ concurrency:
 
 jobs:
   capture:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -33,21 +38,14 @@ jobs:
       - name: Upload capture
         uses: actions/upload-artifact@v4
         with:
-          name: aldi-catalog-\${{ github.run_id }}
+          name: aldi-catalog-${{ github.run_id }}
           path: |
             data/aldi/latest.json
             data/aldi/latest.csv
             data/aldi/summary.json
           if-no-files-found: error
-          retention-days: 90
-      - name: Commit daily snapshot
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/aldi/
-          if git diff --cached --quiet; then
-            echo "No data changes."
-          else
-            git commit -m "data(aldi): daily product price capture"
-            git push
-          fi
+          retention-days: 7
+      - name: Prepare compact pilot prices
+        run: python scripts/pilot/cards.py aldi
+      - name: Publish latest public prices
+        run: bash scripts/pilot/publish.sh data/aldi/latest.json data/aldi/latest.csv data/aldi/summary.json data/pilot/aldi.json

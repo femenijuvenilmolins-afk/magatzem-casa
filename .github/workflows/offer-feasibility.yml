@@ -1,6 +1,10 @@
 name: Prova autonoma ofertes - nomes lectura
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/offer-feasibility.yml'
   schedule:
     - cron: '37 8 * * *'
 permissions:
@@ -9,6 +13,8 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,5 +22,12 @@ jobs:
           python-version: '3.12'
       - name: Validar regles de seguretat
         run: python -m unittest discover -s tests/offer_probe -p 'test_*.py' -v
-      - name: Consultar API publica de fullets - prova sense avisos
-        run: python tests/offer_probe/probe.py
+      - name: Consultar cinc productes als fullets, sense avisos
+        run: python scripts/pilot/cards.py esclat --out /tmp/esclat.json
+      - name: Publicar només preus de fullet públics
+        if: github.ref == 'refs/heads/main'
+        run: |
+          python -m json.tool /tmp/esclat.json >/dev/null
+          mkdir -p data/pilot
+          cp /tmp/esclat.json data/pilot/esclat.json
+          bash scripts/pilot/publish.sh data/pilot/esclat.json

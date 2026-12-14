@@ -87,6 +87,19 @@ def normalize(product, category_names, captured_at, warehouse):
       "unit_reference":instructions.get("reference_format"),"price_instructions":instructions,
       "category_names":category_names,"warehouse":warehouse,"postal_code":POSTAL_CODE,"captured_at":captured_at}
 
+def write_price_csv(path, products):
+    fields = ("retailer", "product_id", "name", "brand", "pack_size", "price_eur",
+              "unit_price_eur", "unit_reference", "price_instructions", "category_names",
+              "postal_code", "warehouse", "captured_at")
+    with path.open("w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        for row in products:
+            writer.writerow({**row,
+                "category_names": " | ".join(row["category_names"]),
+                "price_instructions": json.dumps(row.get("price_instructions", {}), ensure_ascii=False, sort_keys=True),
+            })
+
 def main():
     stamp=dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
     day=dt.datetime.now(dt.timezone.utc).date().isoformat()
@@ -129,10 +142,7 @@ def main():
     (OUT/"raw"/"categories.json").write_text(json.dumps(categories,ensure_ascii=False,indent=2),encoding="utf-8")
     snap=OUT/"snapshots"/f"{day}.json"; snap.parent.mkdir(parents=True,exist_ok=True)
     snap.write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
-    fields=["retailer","product_id","name","brand","pack_size","price_eur","unit_price_eur","unit_reference","category_names","postal_code","warehouse","captured_at"]
-    with (OUT/"latest.csv").open("w",newline="",encoding="utf-8-sig") as f:
-        writer=csv.DictWriter(f,fieldnames=fields); writer.writeheader()
-        for row in priced: writer.writerow({**row,"category_names":" | ".join(row["category_names"])})
+    write_price_csv(OUT/"latest.csv",priced)
     summary={"date":day,"postal_code":POSTAL_CODE,"warehouse":warehouse,**payload["coverage"],"snapshot":str(snap)}
     (OUT/"summary.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf-8")
     print("SUMMARY "+json.dumps(summary,ensure_ascii=False))
