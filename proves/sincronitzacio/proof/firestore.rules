@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowedOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/allowedOwners/$(uid));
+    }
+    function productIsValid(d) {
+      return d.keys().hasOnly(['name','stock','inUse'])
+        && d.keys().hasAll(['name','stock','inUse'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 150
+        && d.stock is int && d.stock >= 0 && d.stock <= 100000
+        && d.inUse is int && d.inUse >= 0 && d.inUse <= 100000;
+    }
+    function moveIsValid(d,uid) {
+      return d.keys().hasOnly(['item','type','units'])
+        && d.keys().hasAll(['item','type','units'])
+        && d.item is string && d.item.matches('^[A-Za-z0-9_-]{1,100}$')
+        && d.units is int && d.units > 0 && d.units <= 1000
+        && (d.type == 'purchase' || (d.type == 'finish' && d.units == 1))
+        && existsAfter(/databases/$(database)/documents/households/$(uid)/products/$(d.item));
+    }
+    match /households/{uid}/products/{item} {
+      allow read: if allowedOwner(uid);
+      allow create,update: if allowedOwner(uid) && productIsValid(request.resource.data);
+    }
+    match /households/{uid}/movements/{id} {
+      allow read: if allowedOwner(uid);
+      allow create: if allowedOwner(uid) && moveIsValid(request.resource.data,uid);
+    }
+  }
+}
