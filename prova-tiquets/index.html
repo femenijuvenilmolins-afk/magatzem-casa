@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magatzem · Prova de tiquets pendents</title>
+<style>
+:root{color-scheme:light;font:17px/1.5 system-ui,sans-serif;background:#f4f7f4;color:#172821}
+body{max-width:760px;margin:0 auto;padding:24px}h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15}
+.eyebrow{font-weight:750;color:#155a40;letter-spacing:.08em}section,article{background:white;border:1px solid #d5e1d8;border-radius:12px;padding:16px;margin:16px 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;font-weight:650;cursor:pointer;background:#155a40;color:white;border:1px solid #155a40;border-radius:8px;padding:8px 12px;min-height:44px}
+button.alt{background:white;color:#155a40}button:disabled{opacity:.55;cursor:wait}input{font:inherit;max-width:100%}li{margin:4px 0}#status{min-height:1.5em;color:#173b2d;font-weight:650}.note{color:#48564d}
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script type="module" src="./ui.mjs"></script>
+</head>
+<body>
+<p class="eyebrow">MAGATZEM · ENTORN DE PROVA</p>
+<h1>Tiquets pendents</h1>
+<p>Només dades fictícies. No connecta amb el correu, amb el Magatzem real ni amb el seu estoc.</p>
+<section aria-label="Entrada de prova">
+<div class="actions">
+<button type="button" id="sample">Rebre un PDF fictici</button>
+<button type="button" id="bad" class="alt">Provar un total incorrecte</button>
+</div>
+<p class="note">Prem «Rebre un PDF fictici» dues vegades per simular un reenviament.</p>
+<label for="pdf">O tria un PDF fictici del pilot</label><br><input type="file" id="pdf" accept="application/pdf,.pdf">
+<p id="status" role="status"></p>
+</section>
+<section>
+<h2>Pendents i confirmats</h2>
+<div id="items"></div>
+</section>
+<section>
+<h2>Estoc de prova</h2>
+<div id="stock"></div>
+<button type="button" id="reset" class="alt">Reiniciar la prova</button>
+</section>
+</body></html>
