@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "retailer": "esclat",
+  "source": "Qué Comprar (fullets)",
+  "checked_at": "2026-12-14T13:19:18.713327+00:00",
+  "products": [
+    {
+      "id": "moussel",
+      "status": "sense_dada",
+      "quotes": [],
+      "source_updated_at": "2026-12-14T03:51:28.405Z"
+    },
+    {
+      "id": "sanytol",
+      "status": "sense_dada",
+      "quotes": [],
+      "source_updated_at": "2026-12-14T03:51:28.405Z"
+    },
+    {
+      "id": "marsella",
+      "status": "sense_dada",
+      "quotes": [],
+      "source_updated_at": "2026-12-14T03:51:28.405Z"
+    },
+    {
+      "id": "abrillantador",
+      "status": "sense_dada",
+      "quotes": [],
+      "source_updated_at": "2026-12-14T03:51:28.405Z"
+    },
+    {
+      "id": "clas",
+      "status": "sense_dada",
+      "quotes": []
+    }
+  ]
+}
