@@ -1,7 +1,8 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js';
 import {initializeAuth,browserPopupRedirectResolver,browserLocalPersistence,GoogleAuthProvider,onAuthStateChanged,signInWithPopup,signOut} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js';
-import {initializeFirestore,doc,runTransaction,onSnapshot,getDocFromServer} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js';
+import {initializeFirestore,collection,doc,runTransaction,onSnapshot,getDocFromServer} from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js';
 import {seedState,nextRevision,parseState,receiptKey} from './sync-core.mjs';
+import {mountReceiptInbox} from './receipt-inbox-ui.mjs';
 const a=window.MagatzemAdapter;
 const modeKey='magatzem-casa-cloud-mode-v1';
 const readMode=()=>{try{return localStorage.getItem(modeKey)==='1';}catch{return false;}};
@@ -12,6 +13,7 @@ const fs=initializeFirestore(app,{experimentalAutoDetectLongPolling:true});
 const provider=new GoogleAuthProvider();
 provider.setCustomParameters({prompt:'select_account'});
 const msg=document.getElementById('cloudstatus'), login=document.getElementById('cloudlogin'), leave=document.getElementById('cloudlogout');
+let stopInbox=null;
 let active=readMode(),locked=false,ready=false,confirmed=null,unsub=null,ref=null,epoch=0;
 function signal(s){msg.textContent=s;}
 function stateUI(){if(!active)document.getElementById("export").disabled=false;login.hidden=!!ref;leave.hidden=!active;leave.disabled=locked;document.getElementById('importbtn').disabled=active;document.getElementById('export').disabled=active&&!confirmed;}
@@ -24,7 +26,7 @@ function apply(s){
   stateUI();
 }
 function reset(){
- ++epoch;unsub?.();unsub=null;confirmed=null;ref=null;ready=false;locked=false;
+ ++epoch;stopInbox?.();stopInbox=null;unsub?.();unsub=null;confirmed=null;ref=null;ready=false;locked=false;
 }
 const oldBackup=()=>doc(fs,'inventoryImports','baseline-2026-11-14');
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -65,6 +67,15 @@ onAuthStateChanged(auth,async user=>{
   const s=await initializeInventory(dref,user.uid);
   if(my!==epoch)return;
   apply(s);ready=true;joined(s);
+  stopInbox=mountReceiptInbox({
+   panel:document.getElementById('shopping'),
+   subscribe:(onData,onError)=>onSnapshot(collection(fs,'receiptInbox',user.uid,'pending'),{includeMetadataChanges:true},snap=>{
+     if(my!==epoch||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+     onData(snap.docs.map(d=>({...d.data(),id:d.id})));
+   },onError),
+   acceptForReview:file=>window.MagatzemAdapter.pickPendingPdf(file)
+  });
+
   unsub=onSnapshot(dref,{includeMetadataChanges:true},snap=>{
    if(my!==epoch)return;
    if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){ready=false;if(!locked)signal('Sense confirmació del servidor · només lectura');return;}
@@ -115,3 +126,4 @@ window.MagatzemCloud={active:()=>active, blocked:()=>active&&(!ready||locked||na
  }finally{if(my===epoch){locked=false;stateUI();}}
 }};
 login.disabled=false;stateUI();
+
