@@ -73,7 +73,9 @@ onAuthStateChanged(auth,async user=>{
      if(my!==epoch||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
      onData(snap.docs.map(d=>({...d.data(),id:d.id})));
    },onError),
-   acceptForReview:file=>window.MagatzemAdapter.pickPendingPdf(file)
+   readForReview:window.MagatzemAdapter.readPendingPdf,
+   isRegistered:id=>window.MagatzemAdapter.pendingPdfRegistered(id),
+   acceptForReview:(file,draft,id)=>window.MagatzemAdapter.pickPendingPdf(file,draft,id)
   });
 
   unsub=onSnapshot(dref,{includeMetadataChanges:true},snap=>{

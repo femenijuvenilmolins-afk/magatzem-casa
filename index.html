@@ -422,7 +422,7 @@ async function receiptArticlesImage(file,fullTsv=''){
 }
 async function shaPhoto(file){const buffer=await file.arrayBuffer();const digest=await crypto.subtle.digest('SHA-256',buffer);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('')}
 let selectedReceiptFile=null;
-function selectReceiptFile(input){const file=input.files&&input.files[0];if(!file)return;const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);if(!isPdf&&!file.type.startsWith('image/')){toast('Només fotografies o PDF');return}selectedReceiptFile=file;$('receiptchosen').textContent='Fitxer seleccionat: '+file.name;$('receiptstatus').textContent='';$('receiptdiagnostic').classList.add('hidden');$('receiptfile').value=input.id==='receiptfile'?$('receiptfile').value:'';$('receiptcamera').value=input.id==='receiptcamera'?$('receiptcamera').value:'';}
+function selectReceiptFile(input){const file=input.files&&input.files[0];if(!file)return;const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);if(!isPdf&&!file.type.startsWith('image/')){toast('Només fotografies o PDF');return}selectedReceiptFile=file;$('receiptchosen').textContent='Fitxer seleccionat: '+file.name;$('receiptstatus').textContent='';$('receiptdiagnostic').classList.add('hidden');if(input.id!=='receiptfile')$('receiptfile').value='';if(input.id!=='receiptcamera')$('receiptcamera').value='';}
 $('takephoto').onclick=()=>$('receiptcamera').click();
 $('receiptfile').addEventListener('change',e=>selectReceiptFile(e.target));
 $('receiptcamera').addEventListener('change',e=>selectReceiptFile(e.target));
@@ -430,6 +430,45 @@ function loadPdfJs(){return new Promise((resolve,reject)=>{if(window.pdfjsLib)re
 function linesFromPdfItems(items){const rows=[];for(const item of items){if(!item.str||!item.str.trim())continue;const x=item.transform[4],y=item.transform[5];let row=rows.find(r=>Math.abs(r.y-y)<3.5);if(!row){row={y,parts:[]};rows.push(row)}row.parts.push({x,str:item.str})}return rows.sort((a,b)=>b.y-a.y).map(r=>r.parts.sort((a,b)=>a.x-b.x).map(p=>p.str).join(' ')).join('\n')}
 async function readPdf(file){const pdfjs=await loadPdfJs();const bytes=new Uint8Array(await file.arrayBuffer());const pdf=await pdfjs.getDocument({data:bytes,isEvalSupported:false}).promise;const pages=Math.min(pdf.numPages,3);const list=[];for(let i=1;i<=pages;i++){const page=await pdf.getPage(i),content=await page.getTextContent();let text=linesFromPdfItems(content.items);const viewport=page.getViewport({scale:Math.min(2,1700/page.getViewport({scale:1}).width)});const canvas=document.createElement('canvas');canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height);await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;list.push({text,canvas})}return list}
 
+async function parseReceiptPdf(file,{progress=()=>{},current=()=>true}={}){
+ let worker=null;
+ try{
+  progress('Obrint el PDF i llegint-ne el text…');
+  const pages=await readPdf(file);if(!current())return null;
+  const nativeText=pages.map(p=>p.text).join('\n');
+  const amazon=extractAmazonInvoice(nativeText);
+  const parsed=amazon||extractReceipt(nativeText);
+  let raw='--- TEXT DEL PDF ---\n'+nativeText;
+  if(!amazon&&parsed.rows.length<5){
+   progress('El PDF conté poc text útil. Provant OCR a les pàgines…');
+   try{
+    const tess=await loadOCR();if(!current())return null;
+    worker=await tess.createWorker('spa');
+    for(const p of pages){
+     if(!current())return null;
+     const output=await worker.recognize(p.canvas);const txt=output.data.text||'';raw+='\n\n--- OCR PDF ---\n'+txt;
+     const fromOcr=extractReceipt(txt,true);
+     const candidates=extractReceiptCandidates(txt);
+     parsed.rows=mergeReceiptCandidates(parsed.rows,fromOcr.rows,candidates);
+     if(!parsed.store)parsed.store=fromOcr.store;
+    }
+   }catch(e){if(!parsed.rows.length)throw e;}
+  }
+  parsed.raw=amazon?amazon.raw:raw;
+  return parsed;
+ }finally{if(worker)await worker.terminate().catch(()=>{});}
+}
+
+function showParsedReceipt(parsed){
+  receiptDraft.rows=parsed.rows;$('receiptstore').value=parsed.store;$('receiptdate').value=parsed.date;
+  // Match after the store is known, because OCR matching by store otherwise fails.
+  receiptDraft.rows.forEach(row=>{row.productId=bestReceiptMatch(row.name)});renderReceiptDraft();receiptShowDebug();
+  $('receiptraw').textContent=parsed.raw||'El reconeixement no ha extret text.';
+  $('receiptdiagnostic').classList.remove('hidden');
+  $('receiptstatus').textContent=parsed.rows.length?
+   `${parsed.rows.length} fila(es) candidata(es). Només ${parsed.rows.filter(r=>r.total!==null).length} import(s) amb lectura prou clara. Revisa tots els noms i preus abans de confirmar.`:
+   'No s’ha pogut identificar cap article amb prou fiabilitat. Obre «Veure text llegit», prova una foto més nítida o afegeix articles manualment.';
+}
 $('scanreceipt').onclick=async()=>{const file=selectedReceiptFile;if(!file)return toast('Fes una foto o tria un fitxer');if(receiptDraft.busy)return;
  receiptDebugData=null;receiptDraft.busy=true;$('scanreceipt').disabled=true;$('receiptstatus').textContent='Llegint la imatge… pot trigar una mica al mòbil.';
  let worker=null;
@@ -438,23 +477,7 @@ $('scanreceipt').onclick=async()=>{const file=selectedReceiptFile;if(!file)retur
   const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
   let parsed;
   if(isPdf){
-   $('receiptstatus').textContent='Obrint el PDF i llegint-ne el text…';
-   const pages=await readPdf(file);const nativeText=pages.map(p=>p.text).join('\n');
-   const amazon=extractAmazonInvoice(nativeText);
-   parsed=amazon||extractReceipt(nativeText);
-   let raw='--- TEXT DEL PDF ---\n'+nativeText;
-   if(!amazon&&parsed.rows.length<5){
-    $('receiptstatus').textContent='El PDF conté poc text útil. Provant OCR a les pàgines…';
-    const tess=await loadOCR();worker=await tess.createWorker('spa');
-    for(const p of pages){
-     const output=await worker.recognize(p.canvas);const txt=output.data.text||'';raw+='\n\n--- OCR PDF ---\n'+txt;
-     const fromOcr=extractReceipt(txt,true);
-     const candidates=extractReceiptCandidates(txt);
-     parsed.rows=mergeReceiptCandidates(parsed.rows,fromOcr.rows,candidates);
-     if(!parsed.store)parsed.store=fromOcr.store;
-    }
-   }
-   parsed.raw=amazon?amazon.raw:raw;
+   parsed=await parseReceiptPdf(file,{progress:text=>{$('receiptstatus').textContent=text}});
   } else {
    const tess=await loadOCR();worker=await tess.createWorker('spa');
    const output=await worker.recognize(file,{}, {text:true,tsv:true});const full=extractReceipt(output.data.text||'');parsed=full;
@@ -501,14 +524,7 @@ $('scanreceipt').onclick=async()=>{const file=selectedReceiptFile;if(!file)retur
     if(/\b\d{1,2}[\/-]\d{1,2}[\/-]20\d{2}\b/.test(header))parsed.date=meta.date;
    }catch{}
   }
-  receiptDraft.rows=parsed.rows;$('receiptstore').value=parsed.store;$('receiptdate').value=parsed.date;
-  // Match after the store is known, because OCR matching by store otherwise fails.
-  receiptDraft.rows.forEach(row=>{row.productId=bestReceiptMatch(row.name)});renderReceiptDraft();receiptShowDebug();
-  $('receiptraw').textContent=parsed.raw||'El reconeixement no ha extret text.';
-  $('receiptdiagnostic').classList.remove('hidden');
-  $('receiptstatus').textContent=parsed.rows.length?
-   `${parsed.rows.length} fila(es) candidata(es). Només ${parsed.rows.filter(r=>r.total!==null).length} import(s) amb lectura prou clara. Revisa tots els noms i preus abans de confirmar.`:
-   'No s’ha pogut identificar cap article amb prou fiabilitat. Obre «Veure text llegit», prova una foto més nítida o afegeix articles manualment.';
+  showParsedReceipt(parsed);
  }
  catch(e){$('receiptstatus').textContent='No s’ha pogut llegir automàticament: '+e.message+'. Pots afegir els articles manualment.';receiptDraft.rows=[];$('receiptdiagnostic').classList.add('hidden');renderReceiptDraft()}
  finally{if(worker)await worker.terminate().catch(()=>{});receiptDraft.busy=false;$('scanreceipt').disabled=false}
@@ -554,7 +570,9 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.query
  window.MagatzemAdapter={
  apply(data){db=data;render();window.MagatzemFoods?.render();},
  clear(){db=structuredClone(INITIAL);resetReceipt();render();window.MagatzemFoods?.reset();},
- pickPendingPdf(file){if(receiptDraft.busy||!document.getElementById('receipteditor').classList.contains('hidden')){toast('Acaba o cancel·la el tiquet que estàs revisant.');return false;}const dt=new DataTransfer();dt.items.add(file);const f=document.getElementById('receiptfile');f.files=dt.files;f.dispatchEvent(new Event('change'));f.closest('.panel').scrollIntoView({block:'start'});return true;},
+ readPendingPdf:async (file,current)=>{const p=await parseReceiptPdf(file,{current});if(p&&current())p.rows=p.rows.map(receiptCleanCandidate).filter(r=>!window.ReceiptPhoto?.isPayment?.(r.name));return p;},
+ pendingPdfRegistered(id){return Array.isArray(db.receiptIds)&&db.receiptIds.includes(id);},
+ pickPendingPdf(file,parsed,id){if(receiptDraft.busy||!document.getElementById('receipteditor').classList.contains('hidden')){toast('Acaba o cancel·la el tiquet que estàs revisant.');return false;}const dt=new DataTransfer();dt.items.add(file);const f=document.getElementById('receiptfile');f.files=dt.files;f.dispatchEvent(new Event('change'));if(parsed?.rows?.length){receiptDebugData=null;receiptDraft.photoId=id;showParsedReceipt(structuredClone(parsed));}f.closest('.panel').scrollIntoView({block:'start'});return true;},
  local(){try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(INITIAL);}catch{db=structuredClone(INITIAL);}resetReceipt();render();window.MagatzemFoods?.reset();}
  };
  if(cloudMode()){window.MagatzemAdapter.clear();$('cloudstatus').textContent='Obrint el Magatzem sincronitzat…';$('export').disabled=true;$('importbtn').disabled=true;}
