@@ -465,9 +465,9 @@ function showParsedReceipt(parsed){
   receiptDraft.rows.forEach(row=>{row.productId=bestReceiptMatch(row.name)});renderReceiptDraft();receiptShowDebug();
   $('receiptraw').textContent=parsed.raw||'El reconeixement no ha extret text.';
   $('receiptdiagnostic').classList.remove('hidden');
-  $('receiptstatus').textContent=parsed.rows.length?
+  $('receiptstatus').textContent=parsed.reviewWarning||(parsed.rows.length?
    `${parsed.rows.length} fila(es) candidata(es). Només ${parsed.rows.filter(r=>r.total!==null).length} import(s) amb lectura prou clara. Revisa tots els noms i preus abans de confirmar.`:
-   'No s’ha pogut identificar cap article amb prou fiabilitat. Obre «Veure text llegit», prova una foto més nítida o afegeix articles manualment.';
+   'No s’ha pogut identificar cap article amb prou fiabilitat. Obre «Veure text llegit», prova una foto més nítida o afegeix articles manualment.');
 }
 $('scanreceipt').onclick=async()=>{const file=selectedReceiptFile;if(!file)return toast('Fes una foto o tria un fitxer');if(receiptDraft.busy)return;
  receiptDebugData=null;receiptDraft.busy=true;$('scanreceipt').disabled=true;$('receiptstatus').textContent='Llegint la imatge… pot trigar una mica al mòbil.';
@@ -481,7 +481,10 @@ $('scanreceipt').onclick=async()=>{const file=selectedReceiptFile;if(!file)retur
   } else {
    const tess=await loadOCR();worker=await tess.createWorker('spa');
    const output=await worker.recognize(file,{}, {text:true,tsv:true});const full=extractReceipt(output.data.text||'');parsed=full;
-   {
+   const bonpreu=window.ReceiptBonpreu&&['Bonpreu','Esclat'].includes(full.store)?await window.ReceiptBonpreu.read(file,worker):null;
+   if(bonpreu){
+    parsed={...full,rows:bonpreu.rows,raw:bonpreu.raw,reviewWarning:bonpreu.reason};
+   } else {
     $('receiptstatus').textContent='Localitzant articles i imports segons la seva posició…';
     const articles=await receiptArticlesImage(file,output.data.tsv||'');
     await worker.setParameters({tessedit_pageseg_mode:'6'});
@@ -576,4 +579,4 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.query
  local(){try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(INITIAL);}catch{db=structuredClone(INITIAL);}resetReceipt();render();window.MagatzemFoods?.reset();}
  };
  if(cloudMode()){window.MagatzemAdapter.clear();$('cloudstatus').textContent='Obrint el Magatzem sincronitzat…';$('export').disabled=true;$('importbtn').disabled=true;}
-</script><script defer src="./receipt-photo.js?v=20261214-final"></script><script defer src="./pilot-prices.js"></script><script type="module" src="./mag-sync.mjs"></script><script type="module" src="./food-ui.mjs?v=20261214-lector2"></script></body></html>
+</script><script defer src="./receipt-photo.js?v=20261214-final"></script><script defer src="./receipt-bonpreu.js"></script><script defer src="./pilot-prices.js"></script><script type="module" src="./mag-sync.mjs"></script><script type="module" src="./food-ui.mjs?v=20261214-lector2"></script></body></html>
