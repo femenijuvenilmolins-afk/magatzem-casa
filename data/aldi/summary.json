@@ -1,7 +1,7 @@
 {
-  "capture_date_utc": "2026-12-24",
+  "capture_date_utc": "2026-12-25",
   "pages_visited": 169,
-  "products_with_prices": 2005,
+  "products_with_prices": 2012,
   "errors": 1,
-  "snapshot": "data/aldi/snapshots/2026-12-24.json"
+  "snapshot": "data/aldi/snapshots/2026-12-25.json"
 }
