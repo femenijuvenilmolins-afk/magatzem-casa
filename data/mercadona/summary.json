@@ -1,11 +1,11 @@
 {
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "postal_code": "08620",
   "warehouse": "bcn1",
   "categories": 152,
-  "product_ids": 4437,
-  "products_fetched": 4417,
-  "products_with_prices": 4417,
-  "product_errors": 20,
-  "snapshot": "data/mercadona/snapshots/2026-12-29.json"
+  "product_ids": 4430,
+  "products_fetched": 4408,
+  "products_with_prices": 4408,
+  "product_errors": 22,
+  "snapshot": "data/mercadona/snapshots/2026-12-30.json"
 }
